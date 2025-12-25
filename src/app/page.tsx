@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useRef } from "react";
@@ -22,13 +23,22 @@ import {
   X,
   Loader2,
   RefreshCw,
+  AlertTriangle,
 } from "lucide-react";
 import { Logo } from "@/components/logo";
 
-type AppState = "idle" | "processing" | "success" | "error";
+type AppState = "idle" | "processing" | "success" | "error" | "no_api_key";
+
+// This value is injected by the build process and will be `true` if the
+// GOOGLE_API_KEY is not set.
+declare const MISSING_GOOGLE_API_KEY: boolean;
 
 export default function Home() {
-  const [appState, setAppState] = useState<AppState>("idle");
+  const [appState, setAppState] = useState<AppState>(
+    typeof MISSING_GOOGLE_API_KEY !== 'undefined' && MISSING_GOOGLE_API_KEY
+      ? 'no_api_key'
+      : 'idle'
+  );
   const [transcript, setTranscript] = useState("");
   const [error, setError] = useState("");
   const [fileName, setFileName] = useState("");
@@ -66,6 +76,13 @@ export default function Home() {
   };
 
   const handleTranscription = async (file: File) => {
+    if (
+      typeof MISSING_GOOGLE_API_KEY !== 'undefined' &&
+      MISSING_GOOGLE_API_KEY
+    ) {
+      setAppState('no_api_key');
+      return;
+    }
     setAppState("processing");
     const reader = new FileReader();
     reader.readAsDataURL(file);
@@ -146,14 +163,58 @@ export default function Home() {
   };
 
   const resetState = () => {
-    setAppState("idle");
+    const nextState: AppState =
+      typeof MISSING_GOOGLE_API_KEY !== 'undefined' && MISSING_GOOGLE_API_KEY
+        ? 'no_api_key'
+        : 'idle';
+    setAppState(nextState);
     setTranscript("");
     setError("");
     setFileName("");
   };
-
+  
   const renderContent = () => {
     switch (appState) {
+      case "no_api_key":
+        return (
+          <Card className="w-full max-w-lg border-destructive">
+            <CardHeader>
+              <div className="flex items-center gap-3">
+                <div className="bg-destructive/10 p-2 rounded-full">
+                  <AlertTriangle className="h-6 w-6 text-destructive" />
+                </div>
+                <div className="flex flex-col">
+                  <CardTitle>Configuration Needed</CardTitle>
+                  <CardDescription>
+                    Your app is missing an API key.
+                  </CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <Alert variant="destructive">
+                <AlertDescription>
+                  To use this app, you need to provide a Google AI API key.
+                  Please create a file named <code>.env.local</code> in the
+                  root of your project and add your key like this:
+                  <pre className="mt-2 p-2 bg-muted rounded-md text-xs">
+                    GOOGLE_API_KEY=YOUR_API_KEY_HERE
+                  </pre>
+                  You can get a key from{" "}
+                  <a
+                    href="https://aistudio.google.com/app/apikey"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline"
+                  >
+                    Google AI Studio
+                  </a>
+                  .
+                </AlertDescription>
+              </Alert>
+            </CardContent>
+          </Card>
+        );
       case "idle":
         return (
           <Card
@@ -312,3 +373,4 @@ export default function Home() {
     </div>
   );
 }
+
